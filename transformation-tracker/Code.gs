@@ -35,9 +35,13 @@ function doPost(e) {
 }
 
 function handle_(req) {
-  const pin = PropertiesService.getScriptProperties().getProperty('PIN');
+  const pin = String(PropertiesService.getScriptProperties().getProperty('PIN') || '').trim();
   if (!pin) return json_({ ok: false, error: 'pin_not_configured' });
-  if (String(req.pin || '') !== String(pin)) return json_({ ok: false, error: 'unauthorized' });
+  const sent = String(req.pin === undefined || req.pin === null ? '' : req.pin).trim();
+  if (!sent) return json_({ ok: false, error: 'unauthorized', detail: 'no_pin_received' });
+  if (sent !== pin) {
+    return json_({ ok: false, error: 'unauthorized', detail: 'pin_mismatch', sent_length: sent.length, saved_length: pin.length });
+  }
 
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
