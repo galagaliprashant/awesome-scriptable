@@ -14,14 +14,22 @@ Tapping a widget opens the check-in. Only the WEIGHT TRACKER tab
 
 ## 1. Connect the sheet (one time, ~5 min)
 
-1. Open the sheet → **Extensions → Apps Script**.
-2. Replace the editor contents with [`Code.gs`](Code.gs) and save.
+1. While signed in to **your own** Google account, go to
+   [script.google.com](https://script.google.com) → **New project**.
+   Don't use Extensions → Apps Script inside the sheet: a project made there
+   belongs to the sheet's owner, and Google's sign-in screen shows their email.
+2. Replace the editor contents with [`Code.gs`](Code.gs), name the project
+   (e.g. *Transformation Tracker*) and save. `SPREADSHEET_ID` at the top already
+   points at the Transformation Program sheet; your account just needs edit access to it.
 3. **Project Settings (gear) → Script properties → Add property**:
    key `PIN`, value a PIN of your choice (e.g. 6 digits). This is your login.
 4. **Deploy → New deployment → Web app**
    - Execute as: **Me**
    - Who has access: **Anyone** (the PIN protects it)
-5. Authorize when asked, then copy the **Web app URL** (ends in `/exec`).
+5. Authorize when asked. Google shows *"Google hasn't verified this app"* for any
+   personal script: check the email shown is **yours**, then click
+   **Advanced → Go to Transformation Tracker (unsafe) → Allow**.
+6. Copy the **Web app URL** (ends in `/exec`).
 
 If you edit `Code.gs` later, use **Deploy → Manage deployments → Edit → New version**
 so the same URL keeps working.

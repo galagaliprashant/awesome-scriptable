@@ -1,14 +1,18 @@
 /**
  * Transformation Tracker — Google Apps Script backend.
  *
- * Paste this into the sheet via Extensions → Apps Script, set a PIN in
- * Project Settings → Script properties (key: PIN), then Deploy → Web app
- * (Execute as: Me, Who has access: Anyone). See README.md.
+ * Create this as a STANDALONE project in your own Google account
+ * (script.google.com → New project), not via Extensions → Apps Script,
+ * so the project belongs to you and not to the sheet's owner.
+ * Set a PIN in Project Settings → Script properties (key: PIN), then
+ * Deploy → Web app (Execute as: Me, Who has access: Anyone). See README.md.
  *
  * It only ever touches the "WEIGHT TRACKER" tab, columns B–K:
  *   B Day #  C Date  D Weight  E Unit  F–K six habit checkboxes
  */
 
+// The spreadsheet ID from its URL: docs.google.com/spreadsheets/d/<ID>/edit
+const SPREADSHEET_ID = '1ao-6DdEnae7g2gwVt-FoAfeVCISFwYddo8a7Q3u1ABU';
 const SHEET_NAME = 'WEIGHT TRACKER';
 const FIRST_ROW = 5;      // first data row (Day 1)
 const FIRST_COL = 2;      // column B
@@ -38,7 +42,7 @@ function handle_(req) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const sh = ss.getSheetByName(SHEET_NAME);
     if (!sh) return json_({ ok: false, error: 'sheet_not_found' });
     const tz = ss.getSpreadsheetTimeZone();
