@@ -229,7 +229,7 @@ function baseWidget() {
   const w = new ListWidget();
   w.backgroundColor = col(C.bg);
   w.url = runUrl('log');
-  w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
+  w.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);   // iOS may still wait longer
   return w;
 }
 
@@ -300,21 +300,35 @@ function todayWidget(s, offline) {
   rule.addSpacer();
   w.addSpacer(6);
 
-  HABITS.forEach((h, k) => {
-    const done = s.today.habits[k];
+  // Only habits not yet done today are listed; ticking one removes it.
+  const pending = HABITS.map((h, k) => ({ h, k })).filter(x => !s.today.habits[x.k]);
+  if (!pending.length) {
+    w.addSpacer();
+    const done = hstack(w);
+    done.addSpacer();
+    const sym = SFSymbol.named('checkmark.circle.fill');
+    sym.applyFont(Font.mediumSystemFont(28));
+    const ic = done.addImage(sym.image);
+    ic.imageSize = new Size(30, 30);
+    ic.tintColor = col(C.coral);
+    done.addSpacer(10);
+    text(done, 'All 6 habits done today', 17, C.text, 'semibold', true);
+    done.addSpacer();
+  }
+  pending.forEach(({ h, k }) => {
     const row = hstack(w);
     row.size = new Size(0, 34);
     row.url = runUrl('toggle', '&habit=' + k);
-    const sym = SFSymbol.named(done ? 'checkmark.circle.fill' : 'circle');
+    const sym = SFSymbol.named('circle');
     sym.applyFont(Font.mediumSystemFont(17));
     const ic = row.addImage(sym.image);
     ic.imageSize = new Size(18, 18);
-    ic.tintColor = col(done ? C.coral : C.ring);
+    ic.tintColor = col(C.ring);
     row.addSpacer(10);
     const mid = vstack(row);
-    text(mid, h.name, 13, done ? C.muted : C.text, 'medium');
+    text(mid, h.name, 13, C.text, 'medium');
     mid.addSpacer(1);
-    text(mid, done ? 'Done' : 'Due ' + h.due, 10, C.muted);
+    text(mid, 'Due ' + h.due + ' · tap when done', 10, C.muted);
     row.addSpacer();
     const right = vstack(row);
     right.size = new Size(78, 0);           // fixed column so bars line up on the right
