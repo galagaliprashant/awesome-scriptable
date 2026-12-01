@@ -492,7 +492,7 @@ async function quickLog() {
   if (!(await ensureLogin())) return;
   try {
     const { rows } = await getRows();
-    if (await checkIn(rows)) await notice('Saved', 'Your WEIGHT TRACKER row is updated.');
+    await checkIn(rows);   // saves silently; only errors show a popup
   } catch (e) {
     await notice('Couldn’t save', e.message);
   }
@@ -508,9 +508,7 @@ async function quickToggle(k) {
     const r = rows.find(x => x.date === todayIso);
     const habits = r ? r.habits.slice() : [false, false, false, false, false, false];
     habits[k] = !habits[k];
-    saveCache(await api({ action: 'log', date: todayIso, habits }));
-    await notice(habits[k] ? '✓ ' + HABITS[k].name : HABITS[k].name + ' unticked',
-      habits.filter(Boolean).length + ' / 6 done today. The widget updates in a few minutes.');
+    saveCache(await api({ action: 'log', date: todayIso, habits }));   // no popup on success
   } catch (e) {
     await notice('Couldn’t save', e.message);
   }
@@ -525,8 +523,7 @@ async function quickWeight() {
     const r = rows.find(x => x.date === todayIso);
     const v = await askWeight(r ? r.weight : null);
     if (v === undefined || v === null) return;
-    saveCache(await api({ action: 'log', date: todayIso, weight: v }));
-    await notice('Saved ' + v + ' kg', 'The widget updates in a few minutes.');
+    saveCache(await api({ action: 'log', date: todayIso, weight: v }));   // no popup on success
   } catch (e) {
     await notice('Couldn’t save', e.message);
   }
