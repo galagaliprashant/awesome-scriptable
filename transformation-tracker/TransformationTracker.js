@@ -24,7 +24,7 @@ const HABITS = [
   { name: '10k steps walking', due: '9 PM', hour: 21 },
   { name: '36 min meditation', due: '9 AM', hour: 9 },
   { name: '7 hours of sleep', due: '9 AM', hour: 9 },
-  { name: '10-min walk after meals', due: '9 PM', hour: 21 },
+  { name: 'Walk after meals', due: '9 PM', hour: 21 },
   { name: '10–15 min skipping', due: '9 AM', hour: 9 },
 ];
 
@@ -213,10 +213,22 @@ function barImage(pct, w, h) {
   return ctx.getImage();
 }
 
+// Tapping a widget runs this script with ?action=… so it can skip the menu.
+function runUrl(action, extra) {
+  return 'scriptable:///run/' + encodeURIComponent(Script.name()) + '?action=' + action + (extra || '');
+}
+
+// Medium widget width in points for the current iPhone (iOS doesn't expose it).
+function mediumWidth() {
+  const sz = Device.screenSize();
+  const sw = Math.min(sz.width, sz.height);
+  return sw >= 428 ? 364 : sw >= 414 ? 360 : sw >= 390 ? 338 : sw >= 375 ? 329 : 292;
+}
+
 function baseWidget() {
   const w = new ListWidget();
   w.backgroundColor = col(C.bg);
-  w.url = 'scriptable:///run/' + encodeURIComponent(Script.name());
+  w.url = runUrl('log');
   w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
   return w;
 }
@@ -234,7 +246,7 @@ function trendWidget(s, offline) {
 
   const row = hstack(w);
   row.bottomAlignContent();
-  text(row, kg(s.latest && s.latest.weight), 40, C.text, 'semibold', true);
+  text(row, kg(s.latest && s.latest.weight), 36, C.text, 'semibold', true);
   text(row, ' kg', 15, C.muted, 'medium');
   row.addSpacer(10);
   const side = vstack(row);
@@ -244,7 +256,9 @@ function trendWidget(s, offline) {
   row.addSpacer();
   w.addSpacer(6);
 
-  w.addImage(trendImage(s, 332, 62));   // scales down on narrower phones
+  const chartW = mediumWidth() - 32, chartH = 50;
+  const chart = w.addImage(trendImage(s, chartW, chartH));
+  chart.imageSize = new Size(chartW, chartH);
   w.addSpacer(2);
 
   const axis = hstack(w);
@@ -261,6 +275,7 @@ function todayWidget(s, offline) {
 
   const head = hstack(w);
   head.topAlignContent();
+  head.url = runUrl('weight');
   const l = vstack(head);
   label(l, WEEKDAYS[d.getDay()] + ' · ' + shortDate(s.todayIso));
   l.addSpacer(2);
@@ -289,6 +304,7 @@ function todayWidget(s, offline) {
     const done = s.today.habits[k];
     const row = hstack(w);
     row.size = new Size(0, 34);
+    row.url = runUrl('toggle', '&habit=' + k);
     const sym = SFSymbol.named(done ? 'checkmark.circle.fill' : 'circle');
     sym.applyFont(Font.mediumSystemFont(17));
     const ic = row.addImage(sym.image);
@@ -301,11 +317,14 @@ function todayWidget(s, offline) {
     text(mid, done ? 'Done' : 'Due ' + h.due, 10, C.muted);
     row.addSpacer();
     const right = vstack(row);
+    right.size = new Size(78, 0);           // fixed column so bars line up on the right
     const pr = hstack(right);
     pr.addSpacer();
     text(pr, s.pct30[k] + '% · 30d', 10, C.muted);
     right.addSpacer(3);
-    const bar = right.addImage(barImage(s.pct30[k], 70, 4));
+    const br = hstack(right);
+    br.addSpacer();
+    const bar = br.addImage(barImage(s.pct30[k], 70, 4));
     bar.imageSize = new Size(70, 4);
     w.addSpacer(4);
   });
@@ -463,10 +482,58 @@ async function checkIn(rows) {
   return fresh;
 }
 
-async function appMenu() {
-  if (!Keychain.contains(KC_URL) || !Keychain.contains(KC_PIN)) {
-    if (!(await login())) return;
+async function ensureLogin() {
+  if (Keychain.contains(KC_URL) && Keychain.contains(KC_PIN)) return true;
+  return await login();
+}
+
+// Widget tap anywhere → straight to the check-in
+async function quickLog() {
+  if (!(await ensureLogin())) return;
+  try {
+    const { rows } = await getRows();
+    if (await checkIn(rows)) await notice('Saved', 'Your WEIGHT TRACKER row is updated.');
+  } catch (e) {
+    await notice('Couldn’t save', e.message);
   }
+}
+
+// Widget tap on a habit → tick/untick it for today
+async function quickToggle(k) {
+  if (!(k >= 0 && k < HABITS.length)) return quickLog();
+  if (!(await ensureLogin())) return;
+  try {
+    const todayIso = isoOf(new Date());
+    const { rows } = await getRows();
+    const r = rows.find(x => x.date === todayIso);
+    const habits = r ? r.habits.slice() : [false, false, false, false, false, false];
+    habits[k] = !habits[k];
+    saveCache(await api({ action: 'log', date: todayIso, habits }));
+    await notice(habits[k] ? '✓ ' + HABITS[k].name : HABITS[k].name + ' unticked',
+      habits.filter(Boolean).length + ' / 6 done today. The widget updates in a few minutes.');
+  } catch (e) {
+    await notice('Couldn’t save', e.message);
+  }
+}
+
+// Widget tap on the weight → enter today's weight
+async function quickWeight() {
+  if (!(await ensureLogin())) return;
+  try {
+    const todayIso = isoOf(new Date());
+    const { rows } = await getRows();
+    const r = rows.find(x => x.date === todayIso);
+    const v = await askWeight(r ? r.weight : null);
+    if (v === undefined || v === null) return;
+    saveCache(await api({ action: 'log', date: todayIso, weight: v }));
+    await notice('Saved ' + v + ' kg', 'The widget updates in a few minutes.');
+  } catch (e) {
+    await notice('Couldn’t save', e.message);
+  }
+}
+
+async function appMenu() {
+  if (!(await ensureLogin())) return;
   const a = new Alert();
   a.title = 'Transformation Tracker';
   a.addAction('Log today');
@@ -512,7 +579,7 @@ async function scheduleReminders() {
     n.identifier = 'tt-' + hour;
     n.title = 'Transformation check-in';
     n.body = (hour === 9 ? 'Log your weight. ' : '') + 'Due now: ' + groups[hour].join(', ') + '.';
-    n.openURL = 'scriptable:///run/' + encodeURIComponent(Script.name());
+    n.openURL = runUrl('log');
     n.setDailyTrigger(hour, 0, true);
     await n.schedule();
   }
@@ -532,6 +599,10 @@ if (config.runsInWidget) {
   }
   Script.setWidget(widget);
 } else {
-  await appMenu();
+  const q = (typeof args !== 'undefined' && args.queryParameters) || {};
+  if (q.action === 'log') await quickLog();
+  else if (q.action === 'toggle') await quickToggle(parseInt(q.habit, 10));
+  else if (q.action === 'weight') await quickWeight();
+  else await appMenu();
 }
 Script.complete();
